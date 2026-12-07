@@ -10,4 +10,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Page<Task> findAllByProjectId(Long projectId, Pageable pageable);
 
     Optional<Task> findByIdAndProjectOwnerEmail(Long id, String email);
+
+    boolean existsByIdAndProjectOwnerEmail(Long id, String email);
 }
