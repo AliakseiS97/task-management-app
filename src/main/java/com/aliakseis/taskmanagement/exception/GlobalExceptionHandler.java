@@ -43,6 +43,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, List.of(ex.getMessage()));
     }
 
+    @ExceptionHandler(FileStorageException.class)
+    public ResponseEntity<Object> handleFileStorage(FileStorageException ex) {
+        return buildResponse(ex.getStatus(), List.of(ex.getMessage()));
+    }
+
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<Object> handlePropertyReference(PropertyReferenceException ex) {
         return buildResponse(HttpStatus.BAD_REQUEST,
