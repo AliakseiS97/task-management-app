@@ -40,6 +40,7 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       MAIL_FROM: ${MAIL_FROM:-no-reply@task-management.local}
+      DEADLINE_REMINDER_CRON: ${DEADLINE_REMINDER_CRON:-0 0 9 * * *}
 
   mailpit:
     image: axllent/mailpit:v1.27
