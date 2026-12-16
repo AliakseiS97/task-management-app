@@ -7,12 +7,14 @@ import com.aliakseis.taskmanagement.mapper.CommentMapper;
 import com.aliakseis.taskmanagement.model.Comment;
 import com.aliakseis.taskmanagement.model.Task;
 import com.aliakseis.taskmanagement.model.User;
+import com.aliakseis.taskmanagement.notification.CommentAddedEvent;
 import com.aliakseis.taskmanagement.repository.CommentRepository;
 import com.aliakseis.taskmanagement.repository.TaskRepository;
 import com.aliakseis.taskmanagement.repository.UserRepository;
 import com.aliakseis.taskmanagement.service.CommentService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ public class CommentServiceImpl implements CommentService {
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -36,7 +39,12 @@ public class CommentServiceImpl implements CommentService {
         Comment comment = commentMapper.toModel(requestDto);
         comment.setTask(task);
         comment.setUser(user);
-        return commentMapper.toDto(commentRepository.save(comment));
+        Comment savedComment = commentRepository.save(comment);
+        User assignee = task.getAssignee();
+        if (assignee != null && !assignee.getId().equals(user.getId())) {
+            eventPublisher.publishEvent(CommentAddedEvent.of(savedComment));
+        }
+        return commentMapper.toDto(savedComment);
     }
 
     @Override
