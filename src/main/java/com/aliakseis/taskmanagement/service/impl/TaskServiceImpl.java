@@ -9,6 +9,7 @@ import com.aliakseis.taskmanagement.model.Label;
 import com.aliakseis.taskmanagement.model.Project;
 import com.aliakseis.taskmanagement.model.Task;
 import com.aliakseis.taskmanagement.model.User;
+import com.aliakseis.taskmanagement.notification.TaskAssignedEvent;
 import com.aliakseis.taskmanagement.repository.LabelRepository;
 import com.aliakseis.taskmanagement.repository.ProjectRepository;
 import com.aliakseis.taskmanagement.repository.TaskRepository;
@@ -16,9 +17,11 @@ import com.aliakseis.taskmanagement.repository.UserRepository;
 import com.aliakseis.taskmanagement.service.TaskService;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ public class TaskServiceImpl implements TaskService {
     private final UserRepository userRepository;
     private final LabelRepository labelRepository;
     private final TaskMapper taskMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -41,7 +45,11 @@ public class TaskServiceImpl implements TaskService {
         task.setProject(project);
         task.setAssignee(findAssignee(requestDto.assigneeId()));
         task.setLabels(findLabels(email, requestDto.labelIds()));
-        return taskMapper.toDto(taskRepository.save(task));
+        Task savedTask = taskRepository.save(task);
+        if (savedTask.getAssignee() != null) {
+            eventPublisher.publishEvent(TaskAssignedEvent.of(savedTask, email));
+        }
+        return taskMapper.toDto(savedTask);
     }
 
     @Override
@@ -69,10 +77,16 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public TaskResponseDto update(String email, Long id, TaskUpdateRequestDto requestDto) {
         Task task = findOwnTask(email, id);
+        final Long previousAssigneeId = assigneeId(task);
         taskMapper.updateTask(requestDto, task);
         task.setAssignee(findAssignee(requestDto.assigneeId()));
         task.setLabels(findLabels(email, requestDto.labelIds()));
-        return taskMapper.toDto(taskRepository.save(task));
+        Task savedTask = taskRepository.save(task);
+        if (savedTask.getAssignee() != null
+                && !Objects.equals(previousAssigneeId, assigneeId(savedTask))) {
+            eventPublisher.publishEvent(TaskAssignedEvent.of(savedTask, email));
+        }
+        return taskMapper.toDto(savedTask);
     }
 
     @Override
@@ -84,6 +98,10 @@ public class TaskServiceImpl implements TaskService {
     private Task findOwnTask(String email, Long id) {
         return taskRepository.findByIdAndProjectOwnerEmail(id, email)
                 .orElseThrow(() -> new EntityNotFoundException("Task not found with id: " + id));
+    }
+
+    private Long assigneeId(Task task) {
+        return task.getAssignee() == null ? null : task.getAssignee().getId();
     }
 
     private User findAssignee(Long assigneeId) {
